@@ -1,0 +1,442 @@
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+
+-- ==========================================
+-- 1. الإعدادات العامة (Config)
+-- ==========================================
+_G.Config = {
+    AutoFullMoonHop = false,
+    AutoMirageIsland = false,
+    AutoCocoaFarm = false,
+    AutoKill500NPCs = false,
+    AutoChestFarm = false,
+    AutoSeaBeastHunter = false,
+    AutoV4Trial = false,
+    AutoV4PvP = false,
+    TeleportToTree = false,
+    TeleportToCastle = false,
+    TeleportToTemple = false,
+}
+
+local currentTween = nil
+
+-- ==========================================
+-- 2. إيقاف الحركة والسرعة فوراً
+-- ==========================================
+
+local function StopMovement()
+    if currentTween then
+        currentTween:Cancel()
+        currentTween = nil
+    end
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.Velocity = Vector3.new(0,0,0)
+        char.HumanoidRootPart.RotVelocity = Vector3.new(0,0,0)
+    end
+end
+
+local function TweenTo(cframe, speed)
+    StopMovement()
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        local hrp = char.HumanoidRootPart
+        local dist = (hrp.Position - cframe.Position).Magnitude
+        local moveSpeed = speed or 300
+        local info = TweenInfo.new(dist / moveSpeed, Enum.EasingStyle.Linear)
+        currentTween = TweenService:Create(hrp, info, {CFrame = cframe})
+        currentTween:Play()
+        return currentTween
+    end
+end
+
+local function AutoClick()
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton1(Vector2.new(500, 500))
+end
+
+-- ==========================================
+-- 3. حاسبة Full Moon المتقدمة
+-- ==========================================
+
+local function GetFullMoonTimer()
+    local moonPhase = Lighting:GetAttribute("MoonPhase") or 0
+    local clockTime = Lighting.ClockTime
+    
+    if moonPhase == 5 then
+        return "🌕 Full Moon Active NOW!"
+    end
+    
+    -- حساب تقديري بالدقائق المتبقية اعتماداً على طور القمر
+    local phasesLeft = 5 - moonPhase
+    if phasesLeft < 0 then phasesLeft = phasesLeft + 8 end
+    
+    -- دورت الشاشات باللعبة تقريباً 20 دقيقة لكل يوم كامل
+    local minutesLeft = math.floor((phasesLeft * 20) + ((24 - clockTime) / 24 * 20))
+    if minutesLeft <= 0 then minutesLeft = 1 end
+    
+    return "🌙 Full Moon in: ~" .. tostring(minutesLeft) .. " Mins (Phase " .. tostring(moonPhase) .. "/5)"
+end
+
+local function GetChaliceDropChance()
+    local serverTime = workspace.DistributedGameTime
+    local minutes = math.floor(serverTime / 60)
+    if minutes >= 240 then
+        return "100% (Maximum Chance!)"
+    else
+        local chance = math.clamp(math.floor((minutes / 240) * 100), 1, 99)
+        return tostring(chance) .. "% (" .. tostring(240 - minutes) .. "m left)"
+    end
+end
+
+local function CheckSeaBeastSpawned()
+    local sb = workspace:FindFirstChild("SeaBeasts") or workspace:FindFirstChild("SeaBeast")
+    if sb and (#sb:GetChildren() > 0 or sb:IsA("Model")) then
+        return "✅ Spawned!"
+    end
+    return "❌ Not Spawned"
+end
+
+-- ==========================================
+-- 4. واجهة المستخدم (UI Hub)
+-- ==========================================
+
+if CoreGui:FindFirstChild("BloxFruitsV4Hub") then
+    CoreGui.BloxFruitsV4Hub:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "BloxFruitsV4Hub"
+ScreenGui.Parent = CoreGui
+
+-- زر التصغير العائم
+local ToggleIcon = Instance.new("TextButton")
+ToggleIcon.Size = UDim2.new(0, 48, 0, 48)
+ToggleIcon.Position = UDim2.new(0.02, 0, 0.2, 0)
+ToggleIcon.BackgroundColor3 = Color3.fromRGB(15, 20, 30)
+ToggleIcon.Text = "⚡"
+ToggleIcon.TextColor3 = Color3.fromRGB(0, 210, 255)
+ToggleIcon.Font = Enum.Font.GothamBold
+ToggleIcon.TextSize = 22
+ToggleIcon.Parent = ScreenGui
+ToggleIcon.Active = true
+ToggleIcon.Draggable = true
+
+local IconCorner = Instance.new("UICorner")
+IconCorner.CornerRadius = UDim.new(0, 14)
+IconCorner.Parent = ToggleIcon
+
+local IconStroke = Instance.new("UIStroke")
+IconStroke.Color = Color3.fromRGB(0, 210, 255)
+IconStroke.Thickness = 2
+IconStroke.Parent = ToggleIcon
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 540, 0, 370)
+MainFrame.Position = UDim2.new(0.5, -270, 0.25, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+ToggleIcon.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(0, 170, 255)
+MainStroke.Thickness = 1.5
+MainStroke.Parent = MainFrame
+
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, 145, 1, 0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+Sidebar.Parent = MainFrame
+
+local SideCorner = Instance.new("UICorner")
+SideCorner.CornerRadius = UDim.new(0, 10)
+SideCorner.Parent = Sidebar
+
+local SideLayout = Instance.new("UIListLayout")
+SideLayout.Padding = UDim.new(0, 6)
+SideLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+SideLayout.Parent = Sidebar
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, 0, 0, 42)
+TitleLabel.Text = "⚡ ULTRA V4 HUB"
+TitleLabel.TextColor3 = Color3.fromRGB(0, 210, 255)
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextSize = 13
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Parent = Sidebar
+
+local ContentArea = Instance.new("Frame")
+ContentArea.Size = UDim2.new(1, -155, 1, -10)
+ContentArea.Position = UDim2.new(0, 150, 0, 5)
+ContentArea.BackgroundTransparency = 1
+ContentArea.Parent = MainFrame
+
+local tabs = {}
+
+local function CreateTab(tabName)
+    local TabBtn = Instance.new("TextButton")
+    TabBtn.Size = UDim2.new(0.92, 0, 0, 32)
+    TabBtn.BackgroundColor3 = Color3.fromRGB(25, 30, 44)
+    TabBtn.Text = tabName
+    TabBtn.TextColor3 = Color3.fromRGB(150, 160, 180)
+    TabBtn.Font = Enum.Font.GothamBold
+    TabBtn.TextSize = 10
+    TabBtn.Parent = Sidebar
+
+    local BtnCorner = Instance.new("UICorner")
+    BtnCorner.CornerRadius = UDim.new(0, 6)
+    BtnCorner.Parent = TabBtn
+
+    local TabPage = Instance.new("ScrollingFrame")
+    TabPage.Size = UDim2.new(1, 0, 1, 0)
+    TabPage.BackgroundTransparency = 1
+    TabPage.Visible = false
+    TabPage.ScrollBarThickness = 3
+    TabPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+    TabPage.Parent = ContentArea
+
+    local PageLayout = Instance.new("UIListLayout")
+    PageLayout.Padding = UDim.new(0, 6)
+    PageLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    PageLayout.Parent = TabPage
+
+    PageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        TabPage.CanvasSize = UDim2.new(0, 0, 0, PageLayout.AbsoluteContentSize.Y + 10)
+    end)
+
+    TabBtn.MouseButton1Click:Connect(function()
+        for _, t in pairs(tabs) do
+            t.Page.Visible = false
+            t.Btn.TextColor3 = Color3.fromRGB(150, 160, 180)
+            t.Btn.BackgroundColor3 = Color3.fromRGB(25, 30, 44)
+        end
+        TabPage.Visible = true
+        TabBtn.TextColor3 = Color3.fromRGB(0, 210, 255)
+        TabBtn.BackgroundColor3 = Color3.fromRGB(35, 45, 70)
+    end)
+
+    table.insert(tabs, {Btn = TabBtn, Page = TabPage})
+    return TabPage
+end
+
+local function AddToggle(parentPage, name, configVar, callback)
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(0.96, 0, 0, 34)
+    Button.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
+    Button.Text = "  " .. name
+    Button.TextColor3 = _G.Config[configVar] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 160)
+    Button.Font = Enum.Font.GothamMedium
+    Button.TextSize = 10
+    Button.TextXAlignment = Enum.TextXAlignment.Left
+    Button.Parent = parentPage
+
+    local BtnCorner = Instance.new("UICorner")
+    BtnCorner.CornerRadius = UDim.new(0, 6)
+    BtnCorner.Parent = Button
+
+    local Indicator = Instance.new("Frame")
+    Indicator.Size = UDim2.new(0, 28, 0, 14)
+    Indicator.Position = UDim2.new(1, -34, 0.5, -7)
+    Indicator.BackgroundColor3 = _G.Config[configVar] and Color3.fromRGB(0, 210, 255) or Color3.fromRGB(45, 50, 65)
+    Indicator.Parent = Button
+
+    local IndCorner = Instance.new("UICorner")
+    IndCorner.CornerRadius = UDim.new(0, 10)
+    IndCorner.Parent = Indicator
+
+    Button.MouseButton1Click:Connect(function()
+        _G.Config[configVar] = not _G.Config[configVar]
+        Indicator.BackgroundColor3 = _G.Config[configVar] and Color3.fromRGB(0, 210, 255) or Color3.fromRGB(45, 50, 65)
+        Button.TextColor3 = _G.Config[configVar] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 160)
+        
+        -- التوقيف القسري المباشر
+        if not _G.Config[configVar] then
+            StopMovement()
+        end
+        if callback then callback(_G.Config[configVar]) end
+    end)
+    return Button
+end
+
+local MainTab = CreateTab("📊 Info Radar")
+local V4Tab = CreateTab("🌕 Race V4")
+local TeleportTab = CreateTab("🌐 Teleport")
+local FarmingTab = CreateTab("⚔️ Farming")
+
+tabs[1].Page.Visible = true
+tabs[1].Btn.TextColor3 = Color3.fromRGB(0, 210, 255)
+
+-- ==========================================
+-- 5. قسم الرادارات الحية
+-- ==========================================
+
+local function CreateStatusBox(parent, title, defaultText, color)
+    local Box = Instance.new("TextLabel")
+    Box.Size = UDim2.new(0.96, 0, 0, 32)
+    Box.BackgroundColor3 = Color3.fromRGB(20, 24, 35)
+    Box.TextColor3 = color
+    Box.Font = Enum.Font.GothamBold
+    Box.TextSize = 10
+    Box.Text = " " .. title .. ": " .. defaultText
+    Box.Parent = parent
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 6)
+    Corner.Parent = Box
+    return Box
+end
+
+local FullMoonLabel = CreateStatusBox(MainTab, "Full Moon", GetFullMoonTimer(), Color3.fromRGB(255, 230, 100))
+local SBStatusLabel = CreateStatusBox(MainTab, "Sea Beast Radar", CheckSeaBeastSpawned(), Color3.fromRGB(0, 255, 170))
+local ChaliceLabel = CreateStatusBox(MainTab, "Chalice Rate", GetChaliceDropChance(), Color3.fromRGB(255, 150, 0))
+
+task.spawn(function()
+    while true do
+        task.wait(1)
+        FullMoonLabel.Text = " " .. GetFullMoonTimer()
+        SBStatusLabel.Text = " Sea Beast Radar: " .. CheckSeaBeastSpawned()
+        ChaliceLabel.Text = " Chalice Rate: " .. GetChaliceDropChance()
+    end
+end)
+
+-- ==========================================
+-- 6. الأزرار
+-- ==========================================
+
+-- V4 Page
+AddToggle(V4Tab, "Auto Full Moon Server Hop", "AutoFullMoonHop")
+AddToggle(V4Tab, "Locate Mirage Gear", "AutoMirageIsland")
+AddToggle(V4Tab, "Auto Race V4 Trial", "AutoV4Trial")
+AddToggle(V4Tab, "Auto Win V4 PvP", "AutoV4PvP")
+
+-- Teleport Page
+AddToggle(TeleportTab, "TP Great Tree", "TeleportToTree", function(val)
+    if val then TweenTo(CFrame.new(2284, 443, -7168)) end
+end)
+AddToggle(TeleportTab, "TP Castle on the Sea", "TeleportToCastle", function(val)
+    if val then TweenTo(CFrame.new(-5058, 314, -3155)) end
+end)
+AddToggle(TeleportTab, "TP Temple of Time", "TeleportToTemple", function(val)
+    if val then TweenTo(CFrame.new(28282, 14896, 103)) end
+end)
+
+-- Farming Page
+AddToggle(FarmingTab, "Auto Collect Cocoa (NPCs)", "AutoCocoaFarm")
+AddToggle(FarmingTab, "Auto Kill 500 NPCs", "AutoKill500NPCs")
+AddToggle(FarmingTab, "Auto Farm Chests", "AutoChestFarm")
+AddToggle(FarmingTab, "Auto Sea Beast Hunter", "AutoSeaBeastHunter")
+
+-- ==========================================
+-- 7. المحركات الخلفية المحسنة (مع Break Loops)
+-- ==========================================
+
+-- A. نظام الصناديق (توقف لحظي)
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if _G.Config.AutoChestFarm then
+            pcall(function()
+                for _, obj in pairs(workspace:GetDescendants()) do
+                    if not _G.Config.AutoChestFarm then 
+                        StopMovement() 
+                        break 
+                    end
+                    if obj.Name:find("Chest") and (obj:IsA("Part") or obj:IsA("Model")) then
+                        local cf = obj:IsA("Model") and obj:GetPrimaryPartCFrame() or obj.CFrame
+                        if cf then
+                            TweenTo(cf, 360)
+                            local start = tick()
+                            repeat 
+                                task.wait(0.05) 
+                                if not _G.Config.AutoChestFarm then 
+                                    StopMovement() 
+                                    return 
+                                end
+                            until not obj or not obj.Parent or (tick() - start > 2.5)
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- B. نظام الكاكاو
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if _G.Config.AutoCocoaFarm then
+            pcall(function()
+                for _, npc in pairs(workspace.Enemies:GetChildren()) do
+                    if not _G.Config.AutoCocoaFarm then StopMovement() break end
+                    if (npc.Name:find("Chocolate Bar") or npc.Name:find("Sweet Thief")) and npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 then
+                        while _G.Config.AutoCocoaFarm and npc and npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 do
+                            task.wait()
+                            TweenTo(npc.HumanoidRootPart.CFrame * CFrame.new(0, 10, 0), 300)
+                            AutoClick()
+                        end
+                        StopMovement()
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- C. نظام 500 بوت
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if _G.Config.AutoKill500NPCs then
+            pcall(function()
+                for _, npc in pairs(workspace.Enemies:GetChildren()) do
+                    if not _G.Config.AutoKill500NPCs then StopMovement() break end
+                    if npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 then
+                        while _G.Config.AutoKill500NPCs and npc and npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 do
+                            task.wait()
+                            TweenTo(npc.HumanoidRootPart.CFrame * CFrame.new(0, 11, 0), 300)
+                            AutoClick()
+                        end
+                        StopMovement()
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- D. نظام الهنتر
+task.spawn(function()
+    while true do
+        task.wait(0.3)
+        if _G.Config.AutoSeaBeastHunter then
+            pcall(function()
+                local sb = workspace.SeaBeasts:FindFirstChildOfClass("Model") or workspace:FindFirstChild("SeaBeast")
+                if sb and sb:FindFirstChild("HumanoidRootPart") then
+                    while _G.Config.AutoSeaBeastHunter and sb and sb:FindFirstChild("Humanoid") and sb.Humanoid.Health > 0 do
+                        task.wait()
+                        TweenTo(sb.HumanoidRootPart.CFrame * CFrame.new(0, 40, 0), 250)
+                        AutoClick()
+                    end
+                    StopMovement()
+                end
+            end)
+        end
+    end
+end)
