@@ -21,9 +21,25 @@ _G.Config = {
     TeleportToTree = false,
     TeleportToCastle = false,
     TeleportToTemple = false,
+
+    -- V2 & V3 Config
+    ESP_FlowerRed = false,
+    ESP_FlowerBlue = false,
+    ESP_FlowerYellow = false,
+    ESP_Alchemist = false,
+    
+    AutoV3Mink = false,
+    AutoV3Fish = false,
+    AutoV3Human = false,
+    AutoV3Sky = false,
+    AutoV3Cyborg = false,
+    AutoV3Ghoul = false
 }
 
 local currentTween = nil
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "V2_ESP_Folder"
+ESPFolder.Parent = CoreGui
 
 -- ==========================================
 -- 2. إيقاف الحركة والسرعة فوراً
@@ -61,49 +77,115 @@ local function AutoClick()
 end
 
 -- ==========================================
--- 3. حاسبة Full Moon المتقدمة
+-- 3. نظام الـ ESP للورود وبوت الـ V2
+-- ==========================================
+
+local function CreateESP(target, name, color)
+    if not target then return end
+    local head = target:IsA("Model") and (target.PrimaryPart or target:FindFirstChild("Head") or target:FindFirstChildOfClass("Part")) or target
+    if not head then return end
+
+    local bb = Instance.new("BillboardGui")
+    bb.Name = "ESP_" .. name
+    bb.Adornee = head
+    bb.Size = UDim2.new(0, 120, 0, 30)
+    bb.StudsOffset = Vector3.new(0, 3, 0)
+    bb.AlwaysOnTop = true
+    bb.Parent = ESPFolder
+
+    local txt = Instance.new("TextLabel")
+    txt.Size = UDim2.new(1, 0, 1, 0)
+    txt.BackgroundTransparency = 1
+    txt.Font = Enum.Font.GothamBold
+    txt.TextSize = 11
+    txt.TextColor3 = color
+    txt.TextStrokeTransparency = 0.2
+    txt.Text = name
+    txt.Parent = bb
+end
+
+local function ClearESPByName(name)
+    for _, gui in pairs(ESPFolder:GetChildren()) do
+        if gui.Name == "ESP_" .. name then
+            gui:Destroy()
+        end
+    end
+end
+
+-- تتبع وتحديث الـ ESP
+task.spawn(function()
+    while true do
+        task.wait(2)
+        
+        -- Red Flower ESP
+        ClearESPByName("Red Flower")
+        if _G.Config.ESP_FlowerRed then
+            for _, obj in pairs(workspace:GetDescendants()) do
+                if obj.Name == "Flower2" or obj.Name == "Red Flower" then
+                    CreateESP(obj, "Red Flower", Color3.fromRGB(255, 50, 50))
+                end
+            end
+        end
+
+        -- Blue Flower ESP
+        ClearESPByName("Blue Flower")
+        if _G.Config.ESP_FlowerBlue then
+            for _, obj in pairs(workspace:GetDescendants()) do
+                if obj.Name == "Flower1" or obj.Name == "Blue Flower" then
+                    CreateESP(obj, "Blue Flower", Color3.fromRGB(50, 120, 255))
+                end
+            end
+        end
+
+        -- Yellow Flower ESP
+        ClearESPByName("Yellow Flower (NPC Drop)")
+        if _G.Config.ESP_FlowerYellow then
+            for _, npc in pairs(workspace.Enemies:GetChildren()) do
+                if npc.Name:find("Swan Pirate") and npc:FindFirstChild("HumanoidRootPart") then
+                    CreateESP(npc, "Yellow Flower (NPC Drop)", Color3.fromRGB(255, 230, 0))
+                end
+            end
+        end
+
+        -- Alchemist Bot ESP
+        ClearESPByName("Alchemist NPC")
+        if _G.Config.ESP_Alchemist then
+            local npc = workspace:FindFirstChild("Alchemist") or workspace.NPCs:FindFirstChild("Alchemist")
+            if npc then
+                CreateESP(npc, "Alchemist NPC", Color3.fromRGB(0, 255, 150))
+            end
+        end
+    end
+end)
+
+-- ==========================================
+-- 4. حاسبة Full Moon والـ Radars
 -- ==========================================
 
 local function GetFullMoonTimer()
     local moonPhase = Lighting:GetAttribute("MoonPhase") or 0
-    local clockTime = Lighting.ClockTime
-    
-    if moonPhase == 5 then
-        return "🌕 Full Moon Active NOW!"
-    end
-    
-    -- حساب تقديري بالدقائق المتبقية اعتماداً على طور القمر
+    if moonPhase == 5 then return "🌕 Full Moon Active NOW!" end
     local phasesLeft = 5 - moonPhase
     if phasesLeft < 0 then phasesLeft = phasesLeft + 8 end
-    
-    -- دورت الشاشات باللعبة تقريباً 20 دقيقة لكل يوم كامل
-    local minutesLeft = math.floor((phasesLeft * 20) + ((24 - clockTime) / 24 * 20))
+    local minutesLeft = math.floor((phasesLeft * 20) + ((24 - Lighting.ClockTime) / 24 * 20))
     if minutesLeft <= 0 then minutesLeft = 1 end
-    
     return "🌙 Full Moon in: ~" .. tostring(minutesLeft) .. " Mins (Phase " .. tostring(moonPhase) .. "/5)"
 end
 
 local function GetChaliceDropChance()
-    local serverTime = workspace.DistributedGameTime
-    local minutes = math.floor(serverTime / 60)
-    if minutes >= 240 then
-        return "100% (Maximum Chance!)"
-    else
-        local chance = math.clamp(math.floor((minutes / 240) * 100), 1, 99)
-        return tostring(chance) .. "% (" .. tostring(240 - minutes) .. "m left)"
-    end
+    local minutes = math.floor(workspace.DistributedGameTime / 60)
+    if minutes >= 240 then return "100% (Maximum Chance!)" end
+    return tostring(math.clamp(math.floor((minutes / 240) * 100), 1, 99)) .. "% (" .. tostring(240 - minutes) .. "m left)"
 end
 
 local function CheckSeaBeastSpawned()
     local sb = workspace:FindFirstChild("SeaBeasts") or workspace:FindFirstChild("SeaBeast")
-    if sb and (#sb:GetChildren() > 0 or sb:IsA("Model")) then
-        return "✅ Spawned!"
-    end
+    if sb and (#sb:GetChildren() > 0 or sb:IsA("Model")) then return "✅ Spawned!" end
     return "❌ Not Spawned"
 end
 
 -- ==========================================
--- 4. واجهة المستخدم (UI Hub)
+-- 5. واجهة المستخدم (UI Hub)
 -- ==========================================
 
 if CoreGui:FindFirstChild("BloxFruitsV4Hub") then
@@ -114,7 +196,6 @@ local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "BloxFruitsV4Hub"
 ScreenGui.Parent = CoreGui
 
--- زر التصغير العائم
 local ToggleIcon = Instance.new("TextButton")
 ToggleIcon.Size = UDim2.new(0, 48, 0, 48)
 ToggleIcon.Position = UDim2.new(0.02, 0, 0.2, 0)
@@ -137,8 +218,8 @@ IconStroke.Thickness = 2
 IconStroke.Parent = ToggleIcon
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 540, 0, 370)
-MainFrame.Position = UDim2.new(0.5, -270, 0.25, 0)
+MainFrame.Size = UDim2.new(0, 550, 0, 380)
+MainFrame.Position = UDim2.new(0.5, -275, 0.25, 0)
 MainFrame.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
@@ -191,12 +272,12 @@ local tabs = {}
 
 local function CreateTab(tabName)
     local TabBtn = Instance.new("TextButton")
-    TabBtn.Size = UDim2.new(0.92, 0, 0, 32)
+    TabBtn.Size = UDim2.new(0.92, 0, 0, 30)
     TabBtn.BackgroundColor3 = Color3.fromRGB(25, 30, 44)
     TabBtn.Text = tabName
     TabBtn.TextColor3 = Color3.fromRGB(150, 160, 180)
     TabBtn.Font = Enum.Font.GothamBold
-    TabBtn.TextSize = 10
+    TabBtn.TextSize = 9
     TabBtn.Parent = Sidebar
 
     local BtnCorner = Instance.new("UICorner")
@@ -237,12 +318,12 @@ end
 
 local function AddToggle(parentPage, name, configVar, callback)
     local Button = Instance.new("TextButton")
-    Button.Size = UDim2.new(0.96, 0, 0, 34)
+    Button.Size = UDim2.new(0.96, 0, 0, 32)
     Button.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
     Button.Text = "  " .. name
     Button.TextColor3 = _G.Config[configVar] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 160)
     Button.Font = Enum.Font.GothamMedium
-    Button.TextSize = 10
+    Button.TextSize = 9
     Button.TextXAlignment = Enum.TextXAlignment.Left
     Button.Parent = parentPage
 
@@ -251,8 +332,8 @@ local function AddToggle(parentPage, name, configVar, callback)
     BtnCorner.Parent = Button
 
     local Indicator = Instance.new("Frame")
-    Indicator.Size = UDim2.new(0, 28, 0, 14)
-    Indicator.Position = UDim2.new(1, -34, 0.5, -7)
+    Indicator.Size = UDim2.new(0, 26, 0, 14)
+    Indicator.Position = UDim2.new(1, -32, 0.5, -7)
     Indicator.BackgroundColor3 = _G.Config[configVar] and Color3.fromRGB(0, 210, 255) or Color3.fromRGB(45, 50, 65)
     Indicator.Parent = Button
 
@@ -265,7 +346,6 @@ local function AddToggle(parentPage, name, configVar, callback)
         Indicator.BackgroundColor3 = _G.Config[configVar] and Color3.fromRGB(0, 210, 255) or Color3.fromRGB(45, 50, 65)
         Button.TextColor3 = _G.Config[configVar] and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 160)
         
-        -- التوقيف القسري المباشر
         if not _G.Config[configVar] then
             StopMovement()
         end
@@ -275,6 +355,8 @@ local function AddToggle(parentPage, name, configVar, callback)
 end
 
 local MainTab = CreateTab("📊 Info Radar")
+local V2Tab = CreateTab("🌸 Race V2 ESP")
+local V3Tab = CreateTab("⚡ Race V3 Quests")
 local V4Tab = CreateTab("🌕 Race V4")
 local TeleportTab = CreateTab("🌐 Teleport")
 local FarmingTab = CreateTab("⚔️ Farming")
@@ -283,16 +365,17 @@ tabs[1].Page.Visible = true
 tabs[1].Btn.TextColor3 = Color3.fromRGB(0, 210, 255)
 
 -- ==========================================
--- 5. قسم الرادارات الحية
+-- 6. أزرار الأقسام (V2, V3, Radar, etc)
 -- ==========================================
 
+-- Radar
 local function CreateStatusBox(parent, title, defaultText, color)
     local Box = Instance.new("TextLabel")
     Box.Size = UDim2.new(0.96, 0, 0, 32)
     Box.BackgroundColor3 = Color3.fromRGB(20, 24, 35)
     Box.TextColor3 = color
     Box.Font = Enum.Font.GothamBold
-    Box.TextSize = 10
+    Box.TextSize = 9
     Box.Text = " " .. title .. ": " .. defaultText
     Box.Parent = parent
 
@@ -315,9 +398,19 @@ task.spawn(function()
     end
 end)
 
--- ==========================================
--- 6. الأزرار
--- ==========================================
+-- V2 ESP Page
+AddToggle(V2Tab, "ESP Red Flower (Day)", "ESP_FlowerRed", function(v) if not v then ClearESPByName("Red Flower") end end)
+AddToggle(V2Tab, "ESP Blue Flower (Night)", "ESP_FlowerBlue", function(v) if not v then ClearESPByName("Blue Flower") end end)
+AddToggle(V2Tab, "ESP Yellow Flower (Kill Pirates)", "ESP_FlowerYellow", function(v) if not v then ClearESPByName("Yellow Flower (NPC Drop)") end end)
+AddToggle(V2Tab, "ESP Alchemist NPC Location", "ESP_Alchemist", function(v) if not v then ClearESPByName("Alchemist NPC") end end)
+
+-- V3 Quests Page
+AddToggle(V3Tab, "Auto V3 Mink (Collect 30 Chests)", "AutoV3Mink")
+AddToggle(V3Tab, "Auto V3 Sea Beast / Fish (Kill SB)", "AutoV3Fish")
+AddToggle(V3Tab, "Auto V3 Human (Kill 3 Bosses)", "AutoV3Human")
+AddToggle(V3Tab, "Auto V3 Sky (Kill Player / Give Fruit)", "AutoV3Sky")
+AddToggle(V3Tab, "Auto V3 Cyborg (Give Fruit to Arowe)", "AutoV3Cyborg")
+AddToggle(V3Tab, "Auto V3 Ghoul (Kill 5 Players)", "AutoV3Ghoul")
 
 -- V4 Page
 AddToggle(V4Tab, "Auto Full Moon Server Hop", "AutoFullMoonHop")
@@ -326,15 +419,9 @@ AddToggle(V4Tab, "Auto Race V4 Trial", "AutoV4Trial")
 AddToggle(V4Tab, "Auto Win V4 PvP", "AutoV4PvP")
 
 -- Teleport Page
-AddToggle(TeleportTab, "TP Great Tree", "TeleportToTree", function(val)
-    if val then TweenTo(CFrame.new(2284, 443, -7168)) end
-end)
-AddToggle(TeleportTab, "TP Castle on the Sea", "TeleportToCastle", function(val)
-    if val then TweenTo(CFrame.new(-5058, 314, -3155)) end
-end)
-AddToggle(TeleportTab, "TP Temple of Time", "TeleportToTemple", function(val)
-    if val then TweenTo(CFrame.new(28282, 14896, 103)) end
-end)
+AddToggle(TeleportTab, "TP Great Tree", "TeleportToTree", function(val) if val then TweenTo(CFrame.new(2284, 443, -7168)) end end)
+AddToggle(TeleportTab, "TP Castle on the Sea", "TeleportToCastle", function(val) if val then TweenTo(CFrame.new(-5058, 314, -3155)) end end)
+AddToggle(TeleportTab, "TP Temple of Time", "TeleportToTemple", function(val) if val then TweenTo(CFrame.new(28282, 14896, 103)) end end)
 
 -- Farming Page
 AddToggle(FarmingTab, "Auto Collect Cocoa (NPCs)", "AutoCocoaFarm")
@@ -343,32 +430,23 @@ AddToggle(FarmingTab, "Auto Farm Chests", "AutoChestFarm")
 AddToggle(FarmingTab, "Auto Sea Beast Hunter", "AutoSeaBeastHunter")
 
 -- ==========================================
--- 7. المحركات الخلفية المحسنة (مع Break Loops)
+-- 7. المحركات الخلفية والمهمات لـ V3
 -- ==========================================
 
--- A. نظام الصناديق (توقف لحظي)
+-- A. نظام Mink V3 (جمع 30 صندوق)
 task.spawn(function()
     while true do
         task.wait(0.1)
-        if _G.Config.AutoChestFarm then
+        if _G.Config.AutoV3Mink then
             pcall(function()
                 for _, obj in pairs(workspace:GetDescendants()) do
-                    if not _G.Config.AutoChestFarm then 
-                        StopMovement() 
-                        break 
-                    end
+                    if not _G.Config.AutoV3Mink then StopMovement() break end
                     if obj.Name:find("Chest") and (obj:IsA("Part") or obj:IsA("Model")) then
                         local cf = obj:IsA("Model") and obj:GetPrimaryPartCFrame() or obj.CFrame
                         if cf then
-                            TweenTo(cf, 360)
+                            TweenTo(cf, 350)
                             local start = tick()
-                            repeat 
-                                task.wait(0.05) 
-                                if not _G.Config.AutoChestFarm then 
-                                    StopMovement() 
-                                    return 
-                                end
-                            until not obj or not obj.Parent or (tick() - start > 2.5)
+                            repeat task.wait(0.05) until not obj or not obj.Parent or (tick() - start > 2) or not _G.Config.AutoV3Mink
                         end
                     end
                 end
@@ -377,7 +455,71 @@ task.spawn(function()
     end
 end)
 
--- B. نظام الكاكاو
+-- B. نظام Fish V3 (قتال Sea Beast)
+task.spawn(function()
+    while true do
+        task.wait(0.3)
+        if _G.Config.AutoV3Fish then
+            pcall(function()
+                local sb = workspace.SeaBeasts:FindFirstChildOfClass("Model") or workspace:FindFirstChild("SeaBeast")
+                if sb and sb:FindFirstChild("HumanoidRootPart") then
+                    while _G.Config.AutoV3Fish and sb and sb:FindFirstChild("Humanoid") and sb.Humanoid.Health > 0 do
+                        task.wait()
+                        TweenTo(sb.HumanoidRootPart.CFrame * CFrame.new(0, 40, 0), 250)
+                        AutoClick()
+                    end
+                    StopMovement()
+                end
+            end)
+        end
+    end
+end)
+
+-- C. نظام Human V3 (قتل 3 البوسات: Diamond, Jeremy, Fajita)
+task.spawn(function()
+    while true do
+        task.wait(0.2)
+        if _G.Config.AutoV3Human then
+            pcall(function()
+                local bosses = {"Diamond", "Jeremy", "Fajita"}
+                for _, bossName in ipairs(bosses) do
+                    local boss = workspace.Enemies:FindFirstChild(bossName)
+                    if boss and boss:FindFirstChild("Humanoid") and boss.Humanoid.Health > 0 then
+                        while _G.Config.AutoV3Human and boss and boss:FindFirstChild("Humanoid") and boss.Humanoid.Health > 0 do
+                            task.wait()
+                            TweenTo(boss.HumanoidRootPart.CFrame * CFrame.new(0, 10, 0), 300)
+                            AutoClick()
+                        end
+                        StopMovement()
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- D. المحركات الأصلية (Cocoa, 500 NPCs, Sea Beast, Chests)
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if _G.Config.AutoChestFarm then
+            pcall(function()
+                for _, obj in pairs(workspace:GetDescendants()) do
+                    if not _G.Config.AutoChestFarm then StopMovement() break end
+                    if obj.Name:find("Chest") and (obj:IsA("Part") or obj:IsA("Model")) then
+                        local cf = obj:IsA("Model") and obj:GetPrimaryPartCFrame() or obj.CFrame
+                        if cf then
+                            TweenTo(cf, 360)
+                            local start = tick()
+                            repeat task.wait(0.05) until not obj or not obj.Parent or (tick() - start > 2.5) or not _G.Config.AutoChestFarm
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
 task.spawn(function()
     while true do
         task.wait(0.1)
@@ -399,7 +541,6 @@ task.spawn(function()
     end
 end)
 
--- C. نظام 500 بوت
 task.spawn(function()
     while true do
         task.wait(0.1)
@@ -421,7 +562,6 @@ task.spawn(function()
     end
 end)
 
--- D. نظام الهنتر
 task.spawn(function()
     while true do
         task.wait(0.3)
