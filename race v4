@@ -16,6 +16,7 @@ _G.Config = {
     AutoCocoaFarm = false,
     AutoKill500NPCs = false,
     AutoChestFarm = false,
+    AutoEliteHunter = false, -- إضافة جديدة: فارم الهنتر
     AutoSeaBeastHunter = false,
     AutoV4Trial = false,
     AutoV4PvP = false,
@@ -81,7 +82,7 @@ local function TweenTo(cframe, speed)
     if not char or not char:FindFirstChild("HumanoidRootPart") then return end
     local hrp = char.HumanoidRootPart
     local dist = (hrp.Position - cframe.Position).Magnitude
-    local moveSpeed = speed or 270
+    local moveSpeed = speed or 350 -- تم رفع السرعة لجمع الصناديق بشكل أسرع
 
     if currentTween then currentTween:Cancel() end
 
@@ -209,6 +210,25 @@ local function CheckSeaBeastSpawned()
     local sb = workspace:FindFirstChild("SeaBeasts") or workspace:FindFirstChild("SeaBeast")
     if sb and (#sb:GetChildren() > 0 or sb:IsA("Model")) then return "✅ Spawned!" end
     return "❌ Not Spawned"
+end
+
+-- رادار Elite Hunter الإضافي
+local function GetEliteHunterStatus()
+    local eliteNames = {"Deandre", "Diablo", "Urban"}
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, name in ipairs(eliteNames) do
+            local boss = enemies:FindFirstChild(name)
+            if boss and boss:FindFirstChild("Humanoid") and boss.Humanoid.Health > 0 then
+                return "✅ Spawned: " .. name
+            end
+        end
+    end
+    local timeAlive = workspace.DistributedGameTime
+    local nextSpawn = 600 - (timeAlive % 600)
+    local mins = math.floor(nextSpawn / 60)
+    local secs = math.floor(nextSpawn % 60)
+    return string.format("❌ Not Spawned (~%02d:%02d left)", mins, secs)
 end
 
 -- ==========================================
@@ -411,6 +431,7 @@ end
 
 local FullMoonLabel = CreateStatusBox(MainTab, "Full Moon", GetFullMoonTimer(), Color3.fromRGB(255, 230, 100))
 local SBStatusLabel = CreateStatusBox(MainTab, "Sea Beast Radar", CheckSeaBeastSpawned(), Color3.fromRGB(0, 255, 170))
+local EliteLabel = CreateStatusBox(MainTab, "Elite Hunter Radar", GetEliteHunterStatus(), Color3.fromRGB(255, 80, 80))
 local ChaliceLabel = CreateStatusBox(MainTab, "Chalice Rate", GetChaliceDropChance(), Color3.fromRGB(255, 150, 0))
 
 task.spawn(function()
@@ -418,6 +439,7 @@ task.spawn(function()
         task.wait(1)
         FullMoonLabel.Text = " " .. GetFullMoonTimer()
         SBStatusLabel.Text = " Sea Beast Radar: " .. CheckSeaBeastSpawned()
+        EliteLabel.Text = " Elite Hunter: " .. GetEliteHunterStatus()
         ChaliceLabel.Text = " Chalice Rate: " .. GetChaliceDropChance()
     end
 end)
@@ -449,16 +471,16 @@ AddToggle(TeleportTab, "TP Castle on the Sea", "TeleportToCastle", function(val)
 AddToggle(TeleportTab, "TP Temple of Time", "TeleportToTemple", function(val) if val then TweenTo(CFrame.new(28282, 14896, 103)) end end)
 
 -- Farming Page
+AddToggle(FarmingTab, "Auto Fast Farm Chests", "AutoChestFarm")
+AddToggle(FarmingTab, "Auto Kill Elite Hunter", "AutoEliteHunter")
 AddToggle(FarmingTab, "Auto Collect Cocoa (NPCs)", "AutoCocoaFarm")
 AddToggle(FarmingTab, "Auto Kill 500 NPCs", "AutoKill500NPCs")
-AddToggle(FarmingTab, "Auto Farm Chests", "AutoChestFarm")
 AddToggle(FarmingTab, "Auto Sea Beast Hunter", "AutoSeaBeastHunter")
 
 -- ==========================================
 -- 7. المحركات الخلفية المعدلة (Farming Systems)
 -- ==========================================
 
--- دالة عامة لمهاجمة وتتبع الـ NPCs مع تجنب التعليق
 local function AttackTarget(targetModel, targetConfigVar)
     if not targetModel or not targetModel:FindFirstChild("HumanoidRootPart") then return end
     local hum = targetModel:FindFirstChild("Humanoid")
@@ -472,36 +494,60 @@ local function AttackTarget(targetModel, targetConfigVar)
     StopMovement()
 end
 
--- 1. Auto Farm Chests & Mink V3 (محدث وفعال جداً)
+-- 1. السريع والأنعم لجمع الصناديق (Fast & Smooth Chest Farm)
 task.spawn(function()
     while true do
-        task.wait(0.1)
+        task.wait(0.05)
         if _G.Config.AutoV3Mink or _G.Config.AutoChestFarm then
             pcall(function()
-                local foundChest = false
-                for _, v in pairs(workspace:GetChildren()) do
-                    if (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm) and v.Name:find("Chest") and v:IsA("Part") or v:IsA("Model") then
-                        foundChest = true
-                        local chestCFrame = v:IsA("Model") and v:GetPrimaryPartCFrame() or v.CFrame
-                        if chestCFrame then
-                            local t = TweenTo(chestCFrame, 300)
-                            local start = tick()
-                            repeat
-                                task.wait(0.05)
-                            until not v.Parent or (tick() - start > 3) or not (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm)
+                local char = player.Character
+                if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+                local hrp = char.HumanoidRootPart
+
+                local closestChest = nil
+                local shortestDist = math.huge
+
+                for _, obj in pairs(workspace:GetDescendants()) do
+                    if (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm) and obj.Name:find("Chest") and (obj:IsA("Part") or obj:IsA("Model")) then
+                        local chestCF = obj:IsA("Model") and (obj.PrimaryPart and obj.PrimaryPart.CFrame or obj:GetAttribute("CFrame")) or obj.CFrame
+                        if chestCF then
+                            local dist = (hrp.Position - chestCF.Position).Magnitude
+                            if dist < shortestDist then
+                                shortestDist = dist
+                                closestChest = {Object = obj, CFrame = chestCF}
+                            end
                         end
                     end
                 end
-                
-                -- إذا لم يجد في Workspace المباشر، يفرز الـ Map
-                if not foundChest then
-                    for _, v in pairs(workspace:GetDescendants()) do
-                        if (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm) and v.Name:find("Chest") and (v:IsA("Part") or v:IsA("Model")) then
-                            local chestCFrame = v:IsA("Model") and (v.PrimaryPart and v.PrimaryPart.CFrame or v:GetAttribute("CFrame")) or v.CFrame
-                            if chestCFrame then
-                                TweenTo(chestCFrame, 300)
-                                task.wait(0.5)
-                            end
+
+                if closestChest then
+                    local targetObj = closestChest.Object
+                    TweenTo(closestChest.CFrame, 350)
+                    local start = tick()
+                    repeat
+                        task.wait(0.02)
+                    until not targetObj or not targetObj.Parent or (tick() - start > 2.2) or not (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm)
+                else
+                    task.wait(1)
+                end
+            end)
+        end
+    end
+end)
+
+-- 2. Auto Elite Hunter (قتل الهنتر تلقائياً)
+task.spawn(function()
+    while true do
+        task.wait(0.3)
+        if _G.Config.AutoEliteHunter then
+            pcall(function()
+                local eliteNames = {"Deandre", "Diablo", "Urban"}
+                local enemies = workspace:FindFirstChild("Enemies")
+                if enemies then
+                    for _, bossName in ipairs(eliteNames) do
+                        local boss = enemies:FindFirstChild(bossName)
+                        if boss and boss:FindFirstChild("Humanoid") and boss.Humanoid.Health > 0 then
+                            AttackTarget(boss, "AutoEliteHunter")
                         end
                     end
                 end
@@ -510,7 +556,7 @@ task.spawn(function()
     end
 end)
 
--- 2. Auto Cocoa Farm (محدث بأسماء الأعداء الصحيحة)
+-- 3. Auto Cocoa Farm
 task.spawn(function()
     while true do
         task.wait(0.2)
@@ -532,7 +578,7 @@ task.spawn(function()
     end
 end)
 
--- 3. Auto Kill 500 NPCs
+-- 4. Auto Kill 500 NPCs
 task.spawn(function()
     while true do
         task.wait(0.2)
@@ -552,7 +598,7 @@ task.spawn(function()
     end
 end)
 
--- 4. Human V3 (Bosses)
+-- 5. Human V3 (Bosses)
 task.spawn(function()
     while true do
         task.wait(0.3)
@@ -573,7 +619,7 @@ task.spawn(function()
     end
 end)
 
--- 5. Sea Beast Hunter & Fish V3
+-- 6. Sea Beast Hunter & Fish V3
 task.spawn(function()
     while true do
         task.wait(0.5)
