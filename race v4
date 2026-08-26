@@ -16,7 +16,7 @@ _G.Config = {
     AutoCocoaFarm = false,
     AutoKill500NPCs = false,
     AutoChestFarm = false,
-    AutoEliteHunter = false, -- إضافة جديدة: فارم الهنتر
+    AutoEliteHunter = false,
     AutoSeaBeastHunter = false,
     AutoV4Trial = false,
     AutoV4PvP = false,
@@ -32,6 +32,7 @@ _G.Config = {
     ESP_FlowerBlue = false,
     ESP_FlowerYellow = false,
     ESP_Alchemist = false,
+    ESP_EliteHunter = true, -- تفعيل ESP Elite Hunter تلقائياً
 
     AutoV3Mink = false,
     AutoV3Fish = false,
@@ -82,7 +83,7 @@ local function TweenTo(cframe, speed)
     if not char or not char:FindFirstChild("HumanoidRootPart") then return end
     local hrp = char.HumanoidRootPart
     local dist = (hrp.Position - cframe.Position).Magnitude
-    local moveSpeed = speed or 350 -- تم رفع السرعة لجمع الصناديق بشكل أسرع
+    local moveSpeed = speed or 350
 
     if currentTween then currentTween:Cancel() end
 
@@ -107,7 +108,7 @@ player.Idled:Connect(function()
 end)
 
 -- ==========================================
--- 3. نظام الـ ESP
+-- 3. نظام الـ ESP المعدل
 -- ==========================================
 
 local function CreateESP(target, name, color)
@@ -118,7 +119,7 @@ local function CreateESP(target, name, color)
     local bb = Instance.new("BillboardGui")
     bb.Name = "ESP_" .. name
     bb.Adornee = head
-    bb.Size = UDim2.new(0, 120, 0, 30)
+    bb.Size = UDim2.new(0, 140, 0, 30)
     bb.StudsOffset = Vector3.new(0, 3, 0)
     bb.AlwaysOnTop = true
     bb.Parent = ESPFolder
@@ -183,6 +184,24 @@ task.spawn(function()
                 CreateESP(npc, "Alchemist NPC", Color3.fromRGB(0, 255, 150))
             end
         end
+
+        -- ESP للـ Elite Hunter
+        local eliteNames = {"Deandre", "Diablo", "Urban"}
+        for _, name in ipairs(eliteNames) do
+            ClearESPByName("Elite Hunter: " .. name)
+        end
+        
+        if _G.Config.ESP_EliteHunter then
+            local enemies = workspace:FindFirstChild("Enemies")
+            if enemies then
+                for _, name in ipairs(eliteNames) do
+                    local boss = enemies:FindFirstChild(name)
+                    if boss and boss:FindFirstChild("Humanoid") and boss.Humanoid.Health > 0 then
+                        CreateESP(boss, "Elite Hunter: " .. name, Color3.fromRGB(255, 60, 0))
+                    end
+                end
+            end
+        end
     end
 end)
 
@@ -212,7 +231,6 @@ local function CheckSeaBeastSpawned()
     return "❌ Not Spawned"
 end
 
--- رادار Elite Hunter الإضافي
 local function GetEliteHunterStatus()
     local eliteNames = {"Deandre", "Diablo", "Urban"}
     local enemies = workspace:FindFirstChild("Enemies")
@@ -444,11 +462,12 @@ task.spawn(function()
     end
 end)
 
--- V2 ESP Page
+-- V2 & Elite ESP Page
 AddToggle(V2Tab, "ESP Red Flower (Day)", "ESP_FlowerRed", function(v) if not v then ClearESPByName("Red Flower") end end)
 AddToggle(V2Tab, "ESP Blue Flower (Night)", "ESP_FlowerBlue", function(v) if not v then ClearESPByName("Blue Flower") end end)
 AddToggle(V2Tab, "ESP Yellow Flower (Kill Pirates)", "ESP_FlowerYellow", function(v) if not v then ClearESPByName("Yellow Flower (NPC Drop)") end end)
 AddToggle(V2Tab, "ESP Alchemist NPC Location", "ESP_Alchemist", function(v) if not v then ClearESPByName("Alchemist NPC") end end)
+AddToggle(V2Tab, "ESP Elite Hunter Boss", "ESP_EliteHunter")
 
 -- V3 Quests Page
 AddToggle(V3Tab, "Auto V3 Mink (Collect 30 Chests)", "AutoV3Mink")
@@ -478,7 +497,7 @@ AddToggle(FarmingTab, "Auto Kill 500 NPCs", "AutoKill500NPCs")
 AddToggle(FarmingTab, "Auto Sea Beast Hunter", "AutoSeaBeastHunter")
 
 -- ==========================================
--- 7. المحركات الخلفية المعدلة (Farming Systems)
+-- 7. المحركات الخلفية (Farming Systems)
 -- ==========================================
 
 local function AttackTarget(targetModel, targetConfigVar)
@@ -494,7 +513,7 @@ local function AttackTarget(targetModel, targetConfigVar)
     StopMovement()
 end
 
--- 1. السريع والأنعم لجمع الصناديق (Fast & Smooth Chest Farm)
+-- 1. Auto Fast Farm Chests
 task.spawn(function()
     while true do
         task.wait(0.05)
@@ -535,7 +554,7 @@ task.spawn(function()
     end
 end)
 
--- 2. Auto Elite Hunter (قتل الهنتر تلقائياً)
+-- 2. Auto Elite Hunter
 task.spawn(function()
     while true do
         task.wait(0.3)
