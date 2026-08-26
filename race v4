@@ -22,7 +22,7 @@ _G.Config = {
     
     -- Teleports
     TeleportToTreeBase = false,
-    TeleportToTreeSummit = false, -- الإضافة الجديدة: قمة الشجرة
+    TeleportToTreeSummit = false,
     TeleportToCastle = false,
     TeleportToTemple = false,
 
@@ -52,7 +52,6 @@ ESPFolder.Parent = CoreGui
 -- 2. إيقاف الحركة، Noclip، والتحريك السلس
 -- ==========================================
 
--- نظام النوكليب لمنع التعليق للجدران أثناء الحركة
 task.spawn(function()
     RunService.Stepped:Connect(function()
         if currentTween and player.Character then
@@ -78,17 +77,18 @@ local function StopMovement()
 end
 
 local function TweenTo(cframe, speed)
-    StopMovement()
     local char = player.Character
-    if char and char:FindFirstChild("HumanoidRootPart") then
-        local hrp = char.HumanoidRootPart
-        local dist = (hrp.Position - cframe.Position).Magnitude
-        local moveSpeed = speed or 270 -- تم ضبط السرعة لتفادي الـ Kick
-        local info = TweenInfo.new(dist / moveSpeed, Enum.EasingStyle.Linear)
-        currentTween = TweenService:Create(hrp, info, {CFrame = cframe})
-        currentTween:Play()
-        return currentTween
-    end
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    local hrp = char.HumanoidRootPart
+    local dist = (hrp.Position - cframe.Position).Magnitude
+    local moveSpeed = speed or 270
+
+    if currentTween then currentTween:Cancel() end
+
+    local info = TweenInfo.new(dist / moveSpeed, Enum.EasingStyle.Linear)
+    currentTween = TweenService:Create(hrp, info, {CFrame = cframe})
+    currentTween:Play()
+    return currentTween
 end
 
 local function AutoClick()
@@ -96,7 +96,7 @@ local function AutoClick()
     VirtualUser:ClickButton1(Vector2.new(500, 500))
 end
 
--- Anti-AFK لمنع الفصل عند ترك الجهاز
+-- Anti-AFK
 player.Idled:Connect(function()
     if _G.Config.AntiAFK then
         VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
@@ -106,7 +106,7 @@ player.Idled:Connect(function()
 end)
 
 -- ==========================================
--- 3. نظام الـ ESP للورود والأهداف
+-- 3. نظام الـ ESP
 -- ==========================================
 
 local function CreateESP(target, name, color)
@@ -145,7 +145,6 @@ task.spawn(function()
     while true do
         task.wait(1.5)
 
-        -- Red Flower ESP
         ClearESPByName("Red Flower")
         if _G.Config.ESP_FlowerRed then
             for _, obj in pairs(workspace:GetDescendants()) do
@@ -155,7 +154,6 @@ task.spawn(function()
             end
         end
 
-        -- Blue Flower ESP
         ClearESPByName("Blue Flower")
         if _G.Config.ESP_FlowerBlue then
             for _, obj in pairs(workspace:GetDescendants()) do
@@ -165,7 +163,6 @@ task.spawn(function()
             end
         end
 
-        -- Yellow Flower ESP
         ClearESPByName("Yellow Flower (NPC Drop)")
         if _G.Config.ESP_FlowerYellow then
             local enemies = workspace:FindFirstChild("Enemies")
@@ -178,7 +175,6 @@ task.spawn(function()
             end
         end
 
-        -- Alchemist Bot ESP
         ClearESPByName("Alchemist NPC")
         if _G.Config.ESP_Alchemist then
             local npc = workspace:FindFirstChild("Alchemist") or (workspace:FindFirstChild("NPCs") and workspace.NPCs:FindFirstChild("Alchemist"))
@@ -385,7 +381,7 @@ local function AddToggle(parentPage, name, configVar, callback)
     return Button
 end
 
--- إنشاء الأقسام
+-- الأقسام
 local MainTab = CreateTab("📊 Info Radar")
 local V2Tab = CreateTab("🌸 Race V2 ESP")
 local V3Tab = CreateTab("⚡ Race V3 Quests")
@@ -396,11 +392,7 @@ local FarmingTab = CreateTab("⚔️ Farming")
 tabs[1].Page.Visible = true
 tabs[1].Btn.TextColor3 = Color3.fromRGB(0, 210, 255)
 
--- ==========================================
--- 6. محتويات الأقسام
--- ==========================================
-
--- Radar
+-- Radar UI
 local function CreateStatusBox(parent, title, defaultText, color)
     local Box = Instance.new("TextLabel")
     Box.Size = UDim2.new(0.96, 0, 0, 32)
@@ -450,9 +442,9 @@ AddToggle(V4Tab, "Locate Mirage Gear", "AutoMirageIsland")
 AddToggle(V4Tab, "Auto Race V4 Trial", "AutoV4Trial")
 AddToggle(V4Tab, "Auto Win V4 PvP", "AutoV4PvP")
 
--- Teleport Page (محدث بالقمة المطلوبة)
+-- Teleport Page
 AddToggle(TeleportTab, "TP Great Tree (Base)", "TeleportToTreeBase", function(val) if val then TweenTo(CFrame.new(2284, 443, -7168)) end end)
-AddToggle(TeleportTab, "TP Great Tree (Summit / Top)", "TeleportToTreeSummit", function(val) if val then TweenTo(CFrame.new(2500, 2225, -7200)) end end) -- إضافة قمة الشجرة
+AddToggle(TeleportTab, "TP Great Tree (Summit / Top)", "TeleportToTreeSummit", function(val) if val then TweenTo(CFrame.new(2500, 2225, -7200)) end end)
 AddToggle(TeleportTab, "TP Castle on the Sea", "TeleportToCastle", function(val) if val then TweenTo(CFrame.new(-5058, 314, -3155)) end end)
 AddToggle(TeleportTab, "TP Temple of Time", "TeleportToTemple", function(val) if val then TweenTo(CFrame.new(28282, 14896, 103)) end end)
 
@@ -463,23 +455,53 @@ AddToggle(FarmingTab, "Auto Farm Chests", "AutoChestFarm")
 AddToggle(FarmingTab, "Auto Sea Beast Hunter", "AutoSeaBeastHunter")
 
 -- ==========================================
--- 7. المحركات الخلفية للفارم والمهام
+-- 7. المحركات الخلفية المعدلة (Farming Systems)
 -- ==========================================
 
--- Mink V3
+-- دالة عامة لمهاجمة وتتبع الـ NPCs مع تجنب التعليق
+local function AttackTarget(targetModel, targetConfigVar)
+    if not targetModel or not targetModel:FindFirstChild("HumanoidRootPart") then return end
+    local hum = targetModel:FindFirstChild("Humanoid")
+    
+    while _G.Config[targetConfigVar] and hum and hum.Health > 0 and targetModel.Parent do
+        task.wait()
+        local targetCFrame = targetModel.HumanoidRootPart.CFrame * CFrame.new(0, 11, 0)
+        TweenTo(targetCFrame, 280)
+        AutoClick()
+    end
+    StopMovement()
+end
+
+-- 1. Auto Farm Chests & Mink V3 (محدث وفعال جداً)
 task.spawn(function()
     while true do
-        task.wait(0.2)
+        task.wait(0.1)
         if _G.Config.AutoV3Mink or _G.Config.AutoChestFarm then
             pcall(function()
-                for _, obj in pairs(workspace:GetDescendants()) do
-                    if not (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm) then StopMovement() break end
-                    if obj.Name:find("Chest") and (obj:IsA("Part") or obj:IsA("Model")) then
-                        local cf = obj:IsA("Model") and obj:GetPrimaryPartCFrame() or obj.CFrame
-                        if cf then
-                            TweenTo(cf, 320)
+                local foundChest = false
+                for _, v in pairs(workspace:GetChildren()) do
+                    if (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm) and v.Name:find("Chest") and v:IsA("Part") or v:IsA("Model") then
+                        foundChest = true
+                        local chestCFrame = v:IsA("Model") and v:GetPrimaryPartCFrame() or v.CFrame
+                        if chestCFrame then
+                            local t = TweenTo(chestCFrame, 300)
                             local start = tick()
-                            repeat task.wait(0.05) until not obj or not obj.Parent or (tick() - start > 2.5) or not (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm)
+                            repeat
+                                task.wait(0.05)
+                            until not v.Parent or (tick() - start > 3) or not (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm)
+                        end
+                    end
+                end
+                
+                -- إذا لم يجد في Workspace المباشر، يفرز الـ Map
+                if not foundChest then
+                    for _, v in pairs(workspace:GetDescendants()) do
+                        if (_G.Config.AutoV3Mink or _G.Config.AutoChestFarm) and v.Name:find("Chest") and (v:IsA("Part") or v:IsA("Model")) then
+                            local chestCFrame = v:IsA("Model") and (v.PrimaryPart and v.PrimaryPart.CFrame or v:GetAttribute("CFrame")) or v.CFrame
+                            if chestCFrame then
+                                TweenTo(chestCFrame, 300)
+                                task.wait(0.5)
+                            end
                         end
                     end
                 end
@@ -488,28 +510,49 @@ task.spawn(function()
     end
 end)
 
--- Fish V3 & Sea Beast Hunter
+-- 2. Auto Cocoa Farm (محدث بأسماء الأعداء الصحيحة)
 task.spawn(function()
     while true do
-        task.wait(0.5)
-        if _G.Config.AutoV3Fish or _G.Config.AutoSeaBeastHunter then
+        task.wait(0.2)
+        if _G.Config.AutoCocoaFarm then
             pcall(function()
-                local sbs = workspace:FindFirstChild("SeaBeasts") or workspace
-                local sb = sbs:FindFirstChildOfClass("Model") or sbs:FindFirstChild("SeaBeast")
-                if sb and sb:FindFirstChild("HumanoidRootPart") then
-                    while (_G.Config.AutoV3Fish or _G.Config.AutoSeaBeastHunter) and sb and sb:FindFirstChild("Humanoid") and sb.Humanoid.Health > 0 do
-                        task.wait()
-                        TweenTo(sb.HumanoidRootPart.CFrame * CFrame.new(0, 45, 0), 250)
-                        AutoClick()
+                local enemies = workspace:FindFirstChild("Enemies")
+                if enemies then
+                    for _, npc in pairs(enemies:GetChildren()) do
+                        if not _G.Config.AutoCocoaFarm then break end
+                        local name = npc.Name
+                        if (name:find("Chocolate Bar") or name:find("Sweet Thief") or name:find("Candy Rebel") or name:find("Cocoa")) 
+                        and npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 then
+                            AttackTarget(npc, "AutoCocoaFarm")
+                        end
                     end
-                    StopMovement()
                 end
             end)
         end
     end
 end)
 
--- Human V3 (Diamond, Jeremy, Fajita)
+-- 3. Auto Kill 500 NPCs
+task.spawn(function()
+    while true do
+        task.wait(0.2)
+        if _G.Config.AutoKill500NPCs then
+            pcall(function()
+                local enemies = workspace:FindFirstChild("Enemies")
+                if enemies then
+                    for _, npc in pairs(enemies:GetChildren()) do
+                        if not _G.Config.AutoKill500NPCs then break end
+                        if npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 and npc:FindFirstChild("HumanoidRootPart") then
+                            AttackTarget(npc, "AutoKill500NPCs")
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- 4. Human V3 (Bosses)
 task.spawn(function()
     while true do
         task.wait(0.3)
@@ -521,12 +564,7 @@ task.spawn(function()
                     for _, bossName in ipairs(bosses) do
                         local boss = enemies:FindFirstChild(bossName)
                         if boss and boss:FindFirstChild("Humanoid") and boss.Humanoid.Health > 0 then
-                            while _G.Config.AutoV3Human and boss and boss:FindFirstChild("Humanoid") and boss.Humanoid.Health > 0 do
-                                task.wait()
-                                TweenTo(boss.HumanoidRootPart.CFrame * CFrame.new(0, 11, 0), 280)
-                                AutoClick()
-                            end
-                            StopMovement()
+                            AttackTarget(boss, "AutoV3Human")
                         end
                     end
                 end
@@ -535,50 +573,22 @@ task.spawn(function()
     end
 end)
 
--- Cocoa Farm
+-- 5. Sea Beast Hunter & Fish V3
 task.spawn(function()
     while true do
-        task.wait(0.2)
-        if _G.Config.AutoCocoaFarm then
+        task.wait(0.5)
+        if _G.Config.AutoV3Fish or _G.Config.AutoSeaBeastHunter then
             pcall(function()
-                local enemies = workspace:FindFirstChild("Enemies")
-                if enemies then
-                    for _, npc in pairs(enemies:GetChildren()) do
-                        if not _G.Config.AutoCocoaFarm then StopMovement() break end
-                        if (npc.Name:find("Chocolate Bar") or npc.Name:find("Sweet Thief")) and npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 then
-                            while _G.Config.AutoCocoaFarm and npc and npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 do
-                                task.wait()
-                                TweenTo(npc.HumanoidRootPart.CFrame * CFrame.new(0, 11, 0), 280)
-                                AutoClick()
-                            end
-                            StopMovement()
-                        end
+                local sbs = workspace:FindFirstChild("SeaBeasts") or workspace
+                local sb = sbs:FindFirstChildOfClass("Model") or sbs:FindFirstChild("SeaBeast")
+                if sb and sb:FindFirstChild("HumanoidRootPart") then
+                    local hum = sb:FindFirstChild("Humanoid")
+                    while (_G.Config.AutoV3Fish or _G.Config.AutoSeaBeastHunter) and hum and hum.Health > 0 do
+                        task.wait()
+                        TweenTo(sb.HumanoidRootPart.CFrame * CFrame.new(0, 45, 0), 250)
+                        AutoClick()
                     end
-                end
-            end)
-        end
-    end
-end)
-
--- Auto Kill 500 NPCs
-task.spawn(function()
-    while true do
-        task.wait(0.2)
-        if _G.Config.AutoKill500NPCs then
-            pcall(function()
-                local enemies = workspace:FindFirstChild("Enemies")
-                if enemies then
-                    for _, npc in pairs(enemies:GetChildren()) do
-                        if not _G.Config.AutoKill500NPCs then StopMovement() break end
-                        if npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 then
-                            while _G.Config.AutoKill500NPCs and npc and npc:FindFirstChild("Humanoid") and npc.Humanoid.Health > 0 do
-                                task.wait()
-                                TweenTo(npc.HumanoidRootPart.CFrame * CFrame.new(0, 11, 0), 280)
-                                AutoClick()
-                            end
-                            StopMovement()
-                        end
-                    end
+                    StopMovement()
                 end
             end)
         end
